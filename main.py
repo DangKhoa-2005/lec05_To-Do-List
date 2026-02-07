@@ -1,16 +1,16 @@
-"""Cap 4 — CRUD with Database (SQLite + SQLAlchemy)."""
+"""Cap 5 — Authentication + User isolation."""
 from fastapi import FastAPI
 
 from core.config import settings
 from core.database import Base, engine
-from routers import todos
+from routers import auth, todos
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title=settings.APP_NAME,
     debug=settings.DEBUG,
-    version="0.4.0",
+    version="0.5.0",
     description="FastAPI To-Do List API — Bài tập 5",
 )
 
@@ -25,4 +25,5 @@ def root():
     return {"message": f"Welcome to {settings.APP_NAME}!"}
 
 
+app.include_router(auth.router, prefix="/api/v1")
 app.include_router(todos.router, prefix="/api/v1")
