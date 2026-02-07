@@ -1,0 +1,15 @@
+version: "3.9"
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      - APP_NAME=ToDo API
+      - DEBUG=true
+      - DATABASE_URL=sqlite:///./todo.db
+      - SECRET_KEY=super-secret-key-change-in-production
+    restart: unless-stopped
