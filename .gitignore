@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+.env
+alembic/versions/*.py
+!alembic/versions/__init__.py
+.pytest_cache/
+venv/
+.vscode/
+smoke_test.py
+test.db
