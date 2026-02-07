@@ -16,6 +16,7 @@ class TodoService:
         todo = self.repo.create(
             owner_id=owner_id, title=data.title,
             description=data.description, due_date=data.due_date,
+            tags=data.tags,
         )
         return TodoOut.model_validate(todo)
 
@@ -35,7 +36,7 @@ class TodoService:
         todo = self._get_or_404(todo_id, owner_id)
         updated = self.repo.update(
             todo, title=data.title, description=data.description,
-            is_done=data.is_done, due_date=data.due_date)
+            is_done=data.is_done, due_date=data.due_date, tags=data.tags)
         return TodoOut.model_validate(updated)
 
     def patch(self, todo_id: int, owner_id: int, data: TodoPatch) -> TodoOut:
@@ -52,6 +53,14 @@ class TodoService:
         todo = self._get_or_404(todo_id, owner_id)
         completed = self.repo.mark_complete(todo)
         return TodoOut.model_validate(completed)
+
+    def overdue(self, owner_id: int) -> List[TodoOut]:
+        todos = self.repo.overdue(owner_id)
+        return [TodoOut.model_validate(t) for t in todos]
+
+    def today(self, owner_id: int) -> List[TodoOut]:
+        todos = self.repo.today(owner_id)
+        return [TodoOut.model_validate(t) for t in todos]
 
     def _get_or_404(self, todo_id: int, owner_id: int) -> Todo:
         todo = self.repo.get_by_id(todo_id, owner_id)

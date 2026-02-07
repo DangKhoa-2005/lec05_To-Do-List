@@ -1,9 +1,9 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional, List, Tuple
 
 from sqlalchemy.orm import Session, joinedload
 
-from models.todo import Todo
+from models.todo import Todo, Tag, todo_tags
 
 
 class TodoRepository:
@@ -11,10 +11,29 @@ class TodoRepository:
         self.db = db
 
     def _base_query(self, owner_id: int):
-        return self.db.query(Todo).filter(Todo.owner_id == owner_id)
+        """Base query: non-deleted todos for a given owner."""
+        return (
+            self.db.query(Todo)
+            .options(joinedload(Todo.tags))
+            .filter(Todo.owner_id == owner_id, Todo.deleted_at.is_(None))
+        )
+
+    def _get_or_create_tags(self, tag_names: List[str]) -> List[Tag]:
+        tags = []
+        for name in tag_names:
+            tag = self.db.query(Tag).filter(Tag.name == name).first()
+            if not tag:
+                tag = Tag(name=name)
+                self.db.add(tag)
+                self.db.flush()
+            tags.append(tag)
+        return tags
 
     def create(self, owner_id: int, **kwargs) -> Todo:
+        tag_names: list = kwargs.pop("tags", None) or []
         todo = Todo(owner_id=owner_id, **kwargs)
+        if tag_names:
+            todo.tags = self._get_or_create_tags(tag_names)
         self.db.add(todo)
         self.db.commit()
         self.db.refresh(todo)
@@ -42,16 +61,19 @@ class TodoRepository:
         return items, total
 
     def update(self, todo: Todo, **kwargs) -> Todo:
+        tag_names = kwargs.pop("tags", None)
         for key, value in kwargs.items():
             if value is not None:
                 setattr(todo, key, value)
+        if tag_names is not None:
+            todo.tags = self._get_or_create_tags(tag_names)
         todo.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(todo)
         return todo
 
     def soft_delete(self, todo: Todo) -> None:
-        self.db.delete(todo)
+        todo.deleted_at = datetime.now(timezone.utc)
         self.db.commit()
 
     def mark_complete(self, todo: Todo) -> Todo:
@@ -60,3 +82,19 @@ class TodoRepository:
         self.db.commit()
         self.db.refresh(todo)
         return todo
+
+    def overdue(self, owner_id: int) -> List[Todo]:
+        today = date.today()
+        return (
+            self._base_query(owner_id)
+            .filter(Todo.due_date < today, Todo.is_done == False)
+            .all()
+        )
+
+    def today(self, owner_id: int) -> List[Todo]:
+        today = date.today()
+        return (
+            self._base_query(owner_id)
+            .filter(Todo.due_date == today, Todo.is_done == False)
+            .all()
+        )
